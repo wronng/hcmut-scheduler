@@ -110,12 +110,35 @@ export interface SuggestionResult {
 /** Output of parsing raw ĐKMH text. */
 export interface ParseResult {
   courses: Course[];
-  totalFilteredOut: number;
+  totalGroups: number;
+  classACount: number;
+  classCCCount: number;
   warnings: string[];
 }
 
 /** How pasted ĐKMH courses are applied to the current workspace. */
 export type ImportMode = 'merge' | 'replace';
+
+/** Toggle filters allowing users to hide A and/or CC class groups from the sidebar and suggestions. */
+export interface ClassFilterState {
+  excludeA: boolean;
+  excludeCC: boolean;
+}
+
+/** Saved or auto-recorded snapshot of a timetable selection. */
+export interface ScheduleHistoryEntry {
+  id: string;
+  label: string;
+  createdAt: string;
+  selectedGroupByCourse: Record<string, string>;
+  summary: {
+    selectedCourseCount: number;
+    totalCourseCount: number;
+    studyDaysCount: number;
+    hardConflictCount: number;
+    codes: string[];
+  };
+}
 
 /** Layout metadata for rendering overlapping sessions side by side within a day column. */
 export interface PositionedSession {

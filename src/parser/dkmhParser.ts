@@ -1,149 +1,185 @@
+import { COURSE_COLOR_ORDER } from '../constants/scheduleConstants';
+import type { Course, ParseResult, SessionType } from '../types/schedule';
 import {
-  ABSOLUTE_MAX_PERIOD,
-  ABSOLUTE_MIN_PERIOD,
-  COURSE_COLOR_ORDER,
-  EXCLUDED_GROUP_PREFIX_REGEX,
-} from '../constants/scheduleConstants';
-import type {
-  Campus,
-  ClassGroup,
-  Course,
-  CourseColorKey,
-  ParseResult,
-  Session,
-  SessionType,
-} from '../types/schedule';
+  tryConsumeMultilineGroupHeader,
+  tryConsumeMultilineSession,
+} from './multilineParser';
+import {
+  COURSE_HEADER_REGEX,
+  ENROLLMENT_REGEX,
+  GROUP_CODE_REGEX,
+  WEEK_PATTERN_REGEX,
+  finalizeCourses,
+  isClassAGroup,
+  isClassCCGroup,
+  isNoiseOrHeaderLine,
+  parseCampus,
+  parseDayOfWeek,
+  parsePeriods,
+  parseSessionType,
+  type PendingCourse,
+  type PendingGroup,
+  type PendingSessionRow,
+} from './parserShared';
 import { parseWeekString } from './weekFormatter';
 
-const COURSE_HEADER_REGEX = /^([A-Z]{2,5}\d{3,4})\s*[-–—:]\s*(.+)$/;
-const ENROLLMENT_REGEX = /^(\d+)\s*\/\s*(\d+)$/;
-const GROUP_CODE_REGEX = /^[A-Za-z0-9_-]+$/;
-const WEEK_PATTERN_REGEX = /^[-\d]{6,}$/;
-
-interface PendingSessionRow {
-  dayOfWeek: number;
-  periods: number[];
-  room: string;
-  campus: Campus | null;
-  explicitType: SessionType | null;
-  weeks: number[];
-  rawWeeks: string;
-}
-
-interface PendingGroup {
-  groupCode: string;
-  enrolled: number;
-  capacity: number;
-  language: string;
-  ltGroup: string;
-  lecturer: string;
-  btGroup: string;
-  btLecturer: string;
-  isExcluded: boolean;
-  sessions: PendingSessionRow[];
-}
-
-interface PendingCourse {
-  code: string;
-  name: string;
-  groups: PendingGroup[];
-  filteredOutCount: number;
-}
+export { isClassAGroup, isClassCCGroup };
 
 /**
- * Parse raw HCMUT ĐKMH / MyBK course text into structured courses,
- * automatically excluding CC* and A* class groups while preserving L*, TT*, TN*, CN*, etc.
+ * Parse raw HCMUT ĐKMH / MyBK text (supporting both tab-separated table rows
+ * and full-page newline-separated copy-paste) while keeping ALL class groups
+ * (A, CC, L, TT, TN, CN, ...).
  */
 export function parseDkmhText(rawText: string, existingColorCount = 0): ParseResult {
   const normalized = rawText.replace(/\r\n?/g, '\n').normalize('NFC');
   const lines = normalized.split('\n');
 
-  const pendingCourses: PendingCourse[] = [];
+  const courseMap = new Map<string, PendingCourse>();
   const warnings: string[] = [];
   let currentCourse: PendingCourse | null = null;
   let currentGroup: PendingGroup | null = null;
 
-  for (const rawLine of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const rawLine = lines[index];
     const trimmed = rawLine.trim();
-    if (!trimmed || isTableHeaderLine(trimmed)) {
+    if (!trimmed || isNoiseOrHeaderLine(trimmed)) {
       continue;
     }
 
     const courseMatch = trimmed.match(COURSE_HEADER_REGEX);
     if (courseMatch) {
-      currentCourse = createPendingCourse(courseMatch[1].toUpperCase(), courseMatch[2].trim(), pendingCourses);
+      currentCourse = getOrCreatePendingCourse(
+        courseMap,
+        courseMatch[1].toUpperCase(),
+        courseMatch[2].trim(),
+      );
       currentGroup = null;
       continue;
     }
 
     const columns = splitColumns(rawLine);
-    const groupHeader = tryParseGroupHeader(columns);
-    if (groupHeader) {
-      currentCourse ??= createPendingCourse('UNKNOWN', 'Môn học chưa đặt tên', pendingCourses);
-      currentGroup = groupHeader;
-      if (groupHeader.isExcluded) {
-        currentCourse.filteredOutCount += 1;
-      } else {
-        currentCourse.groups.push(groupHeader);
+    const tabularGroup = tryParseTabularGroupHeader(columns);
+    if (tabularGroup) {
+      currentCourse ??= getOrCreatePendingCourse(courseMap, 'UNKNOWN', 'Môn học chưa đặt tên');
+      currentGroup = upsertPendingGroup(currentCourse, tabularGroup);
+      continue;
+    }
+
+    if (columns.length === 1) {
+      const multilineGroup = tryConsumeMultilineGroupHeader(lines, index);
+      if (multilineGroup) {
+        currentCourse ??= getOrCreatePendingCourse(courseMap, 'UNKNOWN', 'Môn học chưa đặt tên');
+        currentGroup = upsertPendingGroup(currentCourse, multilineGroup.group);
+        index = multilineGroup.lastIndex;
+        continue;
+      }
+    }
+
+    if (!currentGroup) {
+      continue;
+    }
+
+    if (columns.length >= 2) {
+      const tabularSession = tryParseTabularSessionRow(
+        columns,
+        trimmed,
+        warnings,
+        currentGroup.groupCode,
+      );
+      if (tabularSession) {
+        appendUniqueSession(currentGroup, tabularSession);
       }
       continue;
     }
 
-    if (currentGroup && !currentGroup.isExcluded) {
-      const parsedSession = tryParseSessionRow(columns, trimmed, warnings, currentGroup.groupCode);
-      if (parsedSession) {
-        currentGroup.sessions.push(parsedSession);
+    const multilineSession = tryConsumeMultilineSession(
+      lines,
+      index,
+      warnings,
+      currentGroup.groupCode,
+    );
+    if (multilineSession) {
+      if (multilineSession.session) {
+        appendUniqueSession(currentGroup, multilineSession.session);
       }
+      index = multilineSession.lastIndex;
     }
   }
 
-  return finalizeCourses(pendingCourses, warnings, existingColorCount);
-}
-
-function createPendingCourse(
-  code: string,
-  name: string,
-  pendingCourses: PendingCourse[],
-): PendingCourse {
-  const course: PendingCourse = { code, name, groups: [], filteredOutCount: 0 };
-  pendingCourses.push(course);
-  return course;
+  return finalizeCourses([...courseMap.values()], warnings, existingColorCount);
 }
 
 /**
- * Merge newly parsed courses into an existing course list.
- * Courses with matching codes are replaced while preserving their assigned color.
+ * Merge newly parsed courses into an existing course list, combining class groups
+ * by groupCode while preserving existing course colors.
  */
 export function mergeCourses(existing: Course[], incoming: Course[]): Course[] {
   const result = [...existing];
 
   for (const course of incoming) {
     const existingIndex = result.findIndex((item) => item.code === course.code);
-    if (existingIndex >= 0) {
-      result[existingIndex] = {
-        ...course,
-        color: result[existingIndex].color,
-      };
-    } else {
+    if (existingIndex < 0) {
       const nextColor = COURSE_COLOR_ORDER[result.length % COURSE_COLOR_ORDER.length];
-      result.push({
-        ...course,
-        color: nextColor,
-      });
+      result.push({ ...course, color: nextColor });
+      continue;
     }
+
+    const previous = result[existingIndex];
+    const mergedGroups = [...previous.groups];
+
+    for (const incomingGroup of course.groups) {
+      const groupIdx = mergedGroups.findIndex(
+        (group) => group.groupCode === incomingGroup.groupCode,
+      );
+      if (groupIdx >= 0) {
+        mergedGroups[groupIdx] = incomingGroup;
+      } else {
+        mergedGroups.push(incomingGroup);
+      }
+    }
+
+    result[existingIndex] = {
+      ...course,
+      color: previous.color,
+      groups: mergedGroups,
+      filteredOutCount: 0,
+    };
   }
 
   return result;
 }
 
-/**
- * Check whether a class group belongs to CC or A tracks and should be excluded.
- */
-export function isExcludedClassGroup(groupCode: string, ltGroup: string): boolean {
-  return (
-    EXCLUDED_GROUP_PREFIX_REGEX.test(groupCode.trim()) ||
-    EXCLUDED_GROUP_PREFIX_REGEX.test(ltGroup.trim())
+function getOrCreatePendingCourse(
+  courseMap: Map<string, PendingCourse>,
+  code: string,
+  name: string,
+): PendingCourse {
+  const existing = courseMap.get(code);
+  if (existing) {
+    return existing;
+  }
+  const created: PendingCourse = { code, name, groups: new Map() };
+  courseMap.set(code, created);
+  return created;
+}
+
+function upsertPendingGroup(course: PendingCourse, incoming: PendingGroup): PendingGroup {
+  const existing = course.groups.get(incoming.groupCode);
+  if (existing) {
+    return existing;
+  }
+  course.groups.set(incoming.groupCode, incoming);
+  return incoming;
+}
+
+function appendUniqueSession(group: PendingGroup, candidate: PendingSessionRow): void {
+  const signature = `${candidate.dayOfWeek}|${candidate.periods.join(',')}|${candidate.rawWeeks}`;
+  const isDuplicate = group.sessions.some(
+    (item) => `${item.dayOfWeek}|${item.periods.join(',')}|${item.rawWeeks}` === signature,
   );
+  if (!isDuplicate) {
+    group.sessions.push(candidate);
+  }
 }
 
 function splitColumns(line: string): string[] {
@@ -153,15 +189,7 @@ function splitColumns(line: string): string[] {
   return line.trim().split(/\s{2,}/).map((cell) => cell.trim());
 }
 
-function isTableHeaderLine(trimmed: string): boolean {
-  const lower = trimmed.toLowerCase();
-  if (lower.startsWith('nhóm lớp') || lower.startsWith('nhom lop')) {
-    return true;
-  }
-  return /^thứ\s+tiết\s+phòng/i.test(trimmed);
-}
-
-function tryParseGroupHeader(columns: string[]): PendingGroup | null {
+function tryParseTabularGroupHeader(columns: string[]): PendingGroup | null {
   if (columns.length < 2) {
     return null;
   }
@@ -172,22 +200,20 @@ function tryParseGroupHeader(columns: string[]): PendingGroup | null {
     return null;
   }
 
-  const ltGroup = columns[3] ?? '';
   return {
     groupCode,
     enrolled: Number.parseInt(enrollmentMatch[1], 10),
     capacity: Number.parseInt(enrollmentMatch[2], 10),
     language: columns[2] ?? 'V',
-    ltGroup,
+    ltGroup: columns[3] ?? '',
     lecturer: columns[4] ?? '',
     btGroup: columns[5] ?? '',
     btLecturer: columns[6] ?? '',
-    isExcluded: isExcludedClassGroup(groupCode, ltGroup),
     sessions: [],
   };
 }
 
-function tryParseSessionRow(
+function tryParseTabularSessionRow(
   columns: string[],
   rawTrimmed: string,
   warnings: string[],
@@ -250,177 +276,4 @@ function extractTypeAndWeeks(
     explicitType,
     rawWeeks: fallbackMatch ? fallbackMatch[1] : fifthCol,
   };
-}
-
-function parseDayOfWeek(token: string): number | null {
-  const normalized = token.trim().toLowerCase();
-  if (normalized === 'cn' || normalized.includes('chủ nhật')) {
-    return 8;
-  }
-  const match = normalized.match(/^thứ\s*([2-7])$/);
-  return match ? Number.parseInt(match[1], 10) : null;
-}
-
-function parsePeriods(periodCell: string): number[] {
-  const matches = periodCell.match(/\d+/g);
-  if (!matches) {
-    return [];
-  }
-  const unique = new Set(matches.map((item) => Number.parseInt(item, 10)));
-  return [...unique]
-    .filter((period) => period >= ABSOLUTE_MIN_PERIOD && period <= ABSOLUTE_MAX_PERIOD)
-    .sort((a, b) => a - b);
-}
-
-function parseCampus(campusCell: string): Campus | null {
-  if (campusCell.trim() === '1') {
-    return 1;
-  }
-  if (campusCell.trim() === '2') {
-    return 2;
-  }
-  return null;
-}
-
-function parseSessionType(cell: string): SessionType | null {
-  const upper = cell.trim().toUpperCase();
-  if (upper === 'LT' || upper === 'BT' || upper === 'TN' || upper === 'TT') {
-    return upper;
-  }
-  return null;
-}
-
-function finalizeCourses(
-  pendingCourses: PendingCourse[],
-  warnings: string[],
-  existingColorCount: number,
-): ParseResult {
-  const courses: Course[] = [];
-  let totalFilteredOut = 0;
-
-  for (const pending of pendingCourses) {
-    totalFilteredOut += pending.filteredOutCount;
-
-    const groups: ClassGroup[] = pending.groups
-      .filter((group) => group.sessions.length > 0)
-      .map((group) => buildClassGroup(pending.code, pending.name, group));
-
-    if (groups.length === 0 && pending.filteredOutCount > 0) {
-      warnings.push(
-        `Môn ${pending.code}: tất cả ${pending.filteredOutCount} nhóm lớp đều thuộc diện CC/A nên đã được lọc bỏ.`,
-      );
-    }
-
-    if (groups.length === 0 && pending.filteredOutCount === 0) {
-      warnings.push(`Môn ${pending.code}: không tìm thấy nhóm lớp hợp lệ.`);
-      continue;
-    }
-
-    const color: CourseColorKey =
-      COURSE_COLOR_ORDER[(existingColorCount + courses.length) % COURSE_COLOR_ORDER.length];
-
-    courses.push({
-      code: pending.code,
-      name: pending.name,
-      color,
-      groups,
-      filteredOutCount: pending.filteredOutCount,
-    });
-  }
-
-  return { courses, totalFilteredOut, warnings };
-}
-
-function buildClassGroup(
-  courseCode: string,
-  courseName: string,
-  pending: PendingGroup,
-): ClassGroup {
-  const assignedTypes = assignSessionTypes(pending.sessions, courseName, pending.btGroup);
-  const groupId = `${courseCode}:${pending.groupCode}`;
-
-  const sessions: Session[] = pending.sessions.map((row, index) => ({
-    id: `${groupId}:${index}`,
-    courseCode,
-    courseName,
-    groupCode: pending.groupCode,
-    dayOfWeek: row.dayOfWeek,
-    periods: row.periods,
-    room: row.room,
-    campus: row.campus,
-    type: assignedTypes[index],
-    weeks: row.weeks,
-    rawWeeks: row.rawWeeks,
-  }));
-
-  return {
-    id: groupId,
-    courseCode,
-    groupCode: pending.groupCode,
-    enrolled: pending.enrolled,
-    capacity: pending.capacity,
-    language: pending.language,
-    ltGroup: pending.ltGroup,
-    lecturer: pending.lecturer,
-    btGroup: pending.btGroup,
-    btLecturer: pending.btLecturer,
-    sessions,
-    isPaired: sessions.length >= 2,
-  };
-}
-
-function assignSessionTypes(
-  rows: PendingSessionRow[],
-  courseName: string,
-  btGroup: string,
-): SessionType[] {
-  if (rows.every((row) => row.explicitType !== null)) {
-    return rows.map((row) => row.explicitType as SessionType);
-  }
-
-  const lowerName = courseName.toLowerCase();
-  if (rows.length === 1) {
-    if (rows[0].explicitType) {
-      return [rows[0].explicitType];
-    }
-    if (lowerName.includes('thí nghiệm')) {
-      return ['TN'];
-    }
-    if (lowerName.includes('thực tập')) {
-      return ['TT'];
-    }
-    return ['LT'];
-  }
-
-  const primaryIndex = selectPrimaryLectureIndex(rows);
-  const secondaryType: SessionType =
-    lowerName.includes('thí nghiệm') || btGroup.toUpperCase().includes('TN') ? 'TN' : 'BT';
-
-  return rows.map((row, index) => {
-    if (row.explicitType) {
-      return row.explicitType;
-    }
-    return index === primaryIndex ? 'LT' : secondaryType;
-  });
-}
-
-function selectPrimaryLectureIndex(rows: PendingSessionRow[]): number {
-  let bestIndex = 0;
-
-  for (let index = 1; index < rows.length; index += 1) {
-    const candidate = rows[index];
-    const currentBest = rows[bestIndex];
-    if (candidate.weeks.length > currentBest.weeks.length) {
-      bestIndex = index;
-      continue;
-    }
-    if (
-      candidate.weeks.length === currentBest.weeks.length &&
-      candidate.periods.length > currentBest.periods.length
-    ) {
-      bestIndex = index;
-    }
-  }
-
-  return bestIndex;
 }

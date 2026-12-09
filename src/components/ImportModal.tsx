@@ -1,25 +1,24 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, FileText, RotateCcw, X } from 'lucide-react';
-import { SAMPLE_DKMH_TEXT } from '../data/sampleDkmhData';
+import { AlertCircle, CheckCircle2, ClipboardPaste, FileText, X } from 'lucide-react';
 import { parseDkmhText } from '../parser/dkmhParser';
 import type { ImportMode, ParseResult } from '../types/schedule';
 
 interface ImportModalProps {
   isOpen: boolean;
+  hasExistingCourses: boolean;
   onClose: () => void;
   onImport: (rawText: string, mode: ImportMode) => ParseResult;
-  onResetSample: () => void;
 }
 
 /**
- * Modal dialog for pasting raw HCMUT ĐKMH course tables, previewing filtered CC/A counts,
- * and choosing whether to merge into or replace the current course list.
+ * Course registration data import dialog supporting direct Ctrl+A / Ctrl+C
+ * paste from MyBK ĐKMH pages, preserving all class groups (A, CC, L, TT, TN, ...).
  */
 export function ImportModal({
   isOpen,
+  hasExistingCourses,
   onClose,
   onImport,
-  onResetSample,
 }: ImportModalProps) {
   const [rawText, setRawText] = useState('');
   const [mode, setMode] = useState<ImportMode>('merge');
@@ -36,20 +35,20 @@ export function ImportModal({
     return null;
   }
 
-  const totalKeptGroups = preview
-    ? preview.courses.reduce((sum, course) => sum + course.groups.length, 0)
+  const otherGroupsCount = preview
+    ? Math.max(0, preview.totalGroups - preview.classACount - preview.classCCCount)
     : 0;
 
   const handleSubmit = () => {
     if (!rawText.trim()) {
-      setSubmitError('Vui lòng dán nội dung thời khóa biểu từ trang ĐKMH trước khi áp dụng.');
+      setSubmitError('Vui lòng dán nội dung từ trang ĐĂNG KÝ MÔN HỌC (MyBK) trước khi áp dụng.');
       return;
     }
-    const result = onImport(rawText, mode);
+    const result = onImport(rawText, hasExistingCourses ? mode : 'replace');
     if (result.courses.length === 0) {
       setSubmitError(
         result.warnings[0] ??
-          'Không nhận diện được môn học hợp lệ. Hãy kiểm tra lại định dạng bảng ĐKMH.',
+          'Không nhận diện được môn học hợp lệ. Bạn hãy Ctrl+A rồi Ctrl+C toàn bộ trang ĐKMH và dán lại.',
       );
       return;
     }
@@ -73,10 +72,11 @@ export function ImportModal({
             </div>
             <div>
               <h2 id="import-modal-title" className="text-sm font-bold text-slate-900">
-                Nhập dữ liệu lớp học phần từ ĐKMH
+                Đăng ký môn học — Nhập dữ liệu MyBK
               </h2>
               <p className="text-xs text-slate-500">
-                Tự động loại bỏ các nhóm lớp CC và A, giữ lại lớp L, TT, TN, CN...
+                Mở trang ĐKMH trên MyBK, bấm <kbd className="rounded bg-slate-100 px-1 font-semibold">Ctrl+A</kbd> rồi{' '}
+                <kbd className="rounded bg-slate-100 px-1 font-semibold">Ctrl+C</kbd> và dán trực tiếp vào đây (giữ lại tất cả lớp A, CC, L...).
               </p>
             </div>
           </div>
@@ -84,7 +84,7 @@ export function ImportModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng cửa sổ nhập dữ liệu"
+            aria-label="Đóng hộp thoại đăng ký môn học"
             className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
@@ -92,8 +92,8 @@ export function ImportModal({
         </div>
 
         <div className="custom-scrollbar flex-1 space-y-3 overflow-y-auto p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3 text-xs">
+          {hasExistingCourses ? (
+            <div className="flex flex-wrap items-center gap-4 text-xs">
               <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
                 <input
                   type="radio"
@@ -102,7 +102,7 @@ export function ImportModal({
                   onChange={() => setMode('merge')}
                   className="accent-indigo-600"
                 />
-                Thêm / cập nhật vào danh sách hiện tại
+                Thêm / gộp nhóm lớp vào danh sách hiện tại
               </label>
               <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
                 <input
@@ -115,31 +115,14 @@ export function ImportModal({
                 Thay thế toàn bộ danh sách
               </label>
             </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setRawText(SAMPLE_DKMH_TEXT);
-                  setSubmitError(null);
-                }}
-                className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-              >
-                Dán dữ liệu mẫu
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onResetSample();
-                  onClose();
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Khôi phục TKB mẫu
-              </button>
+          ) : (
+            <div className="flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-800">
+              <ClipboardPaste className="h-4 w-4 shrink-0 text-indigo-600" />
+              <span>
+                Hỗ trợ dán nguyên trang web ĐKMH (kể cả phần <em>Chọn môn học đăng ký</em> lẫn <em>Danh sách đã đăng ký</em>, nhiều trang nối tiếp nhau).
+              </span>
             </div>
-          </div>
+          )}
 
           <textarea
             value={rawText}
@@ -147,8 +130,9 @@ export function ImportModal({
               setRawText(event.target.value);
               setSubmitError(null);
             }}
-            rows={11}
-            placeholder={`Dán nguyên bảng từ trang ĐKMH (có thể dán nhiều môn cùng lúc), ví dụ:\nTR2041 - Kỹ thuật Cơ lưu chất - Nhiệt\nNhóm lớp\tDK/ Sĩ số\t...\nL01_L01\t43/80\tV\tL01\t...`}
+            rows={12}
+            autoFocus
+            placeholder={`Dán nội dung copy từ trang ĐKMH MyBK vào đây...\nCó thể dán nhiều môn hoặc nhiều trang liên tiếp, hệ thống tự lọc phần thừa và giữ lại tất cả các lớp A, CC, L, TT, TN.`}
             className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
           />
 
@@ -160,10 +144,16 @@ export function ImportModal({
                   Nhận diện: <strong>{preview.courses.length}</strong> môn
                 </span>
                 <span>
-                  Giữ lại: <strong>{totalKeptGroups}</strong> nhóm lớp
+                  Tổng nhóm lớp: <strong>{preview.totalGroups}</strong>
                 </span>
-                <span>
-                  Đã bỏ lọc CC/A: <strong>{preview.totalFilteredOut}</strong> nhóm
+                <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-slate-600">
+                  Lớp L/khác: <strong>{otherGroupsCount}</strong>
+                </span>
+                <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-slate-600">
+                  Lớp A: <strong>{preview.classACount}</strong>
+                </span>
+                <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-slate-600">
+                  Lớp CC: <strong>{preview.classCCCount}</strong>
                 </span>
               </div>
 
@@ -191,7 +181,7 @@ export function ImportModal({
             onClick={onClose}
             className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
-            Hủy
+            Đóng
           </button>
           <button
             type="button"

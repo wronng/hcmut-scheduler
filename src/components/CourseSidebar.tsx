@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, GripVertical, Link2, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, FilterX, GripVertical, Link2, Trash2 } from 'lucide-react';
 import { COURSE_COLOR_PALETTES, SHORT_DAY_LABELS } from '../constants/scheduleConstants';
 import type {
+  ClassFilterState,
   ClassGroup,
   Course,
   GroupConflictSummary,
@@ -11,8 +12,12 @@ import type {
 interface CourseSidebarProps {
   courses: Course[];
   selectedGroupByCourse: Record<string, string>;
-  totalFilteredOut: number;
+  classFilters: ClassFilterState;
+  classACount: number;
+  classCCCount: number;
   candidateConflictsByGroupId: Map<string, GroupConflictSummary>;
+  onToggleExcludeA: () => void;
+  onToggleExcludeCC: () => void;
   onToggleGroup: (courseCode: string, groupId: string) => void;
   onRemoveCourse: (courseCode: string) => void;
   onHoverGroup: (groupKey: string | null) => void;
@@ -21,14 +26,18 @@ interface CourseSidebarProps {
 }
 
 /**
- * Left sidebar listing parsed courses and their draggable/clickable class groups,
- * highlighting selected groups, paired classes, and potential schedule conflicts.
+ * Left sidebar listing parsed courses, interactive A/CC class filter toggles,
+ * and draggable/clickable class group cards.
  */
 export function CourseSidebar({
   courses,
   selectedGroupByCourse,
-  totalFilteredOut,
+  classFilters,
+  classACount,
+  classCCCount,
   candidateConflictsByGroupId,
+  onToggleExcludeA,
+  onToggleExcludeCC,
   onToggleGroup,
   onRemoveCourse,
   onHoverGroup,
@@ -46,7 +55,7 @@ export function CourseSidebar({
 
   return (
     <aside className="flex w-full shrink-0 flex-col rounded-2xl border border-slate-200 bg-white shadow-xs lg:w-[340px] xl:w-[360px]">
-      <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-4 py-3">
+      <div className="space-y-2 border-b border-slate-100 px-4 py-3">
         <div>
           <h2 className="text-sm font-bold text-slate-900">Danh sách môn &amp; nhóm lớp</h2>
           <p className="mt-0.5 text-[11px] text-slate-500">
@@ -54,20 +63,24 @@ export function CourseSidebar({
           </p>
         </div>
 
-        {totalFilteredOut > 0 ? (
-          <span
-            title="Đã tự động loại bỏ các nhóm lớp bắt đầu bằng CC hoặc A"
-            className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600"
-          >
-            Đã bỏ {totalFilteredOut} lớp CC/A
-          </span>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FilterToggleButton
+            active={classFilters.excludeA}
+            label={`Loại lớp A (${classACount})`}
+            onClick={onToggleExcludeA}
+          />
+          <FilterToggleButton
+            active={classFilters.excludeCC}
+            label={`Loại lớp CC (${classCCCount})`}
+            onClick={onToggleExcludeCC}
+          />
+        </div>
       </div>
 
-      <div className="custom-scrollbar flex-1 space-y-2.5 overflow-y-auto p-3 lg:max-h-[calc(100vh-195px)]">
+      <div className="custom-scrollbar flex-1 space-y-2.5 overflow-y-auto p-3 lg:max-h-[calc(100vh-205px)]">
         {courses.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-            Chưa có môn học nào. Hãy bấm <strong>Nhập ĐKMH</strong> ở thanh trên để dán dữ liệu lớp học phần.
+            Chưa có môn học nào. Hãy bấm <strong>Đăng ký môn học</strong> để dán dữ liệu từ MyBK.
           </div>
         ) : null}
 
@@ -131,20 +144,26 @@ export function CourseSidebar({
 
               {!isCollapsed ? (
                 <div className="space-y-2 border-t border-slate-100 bg-slate-50/50 p-2.5">
-                  {course.groups.map((group) => (
-                    <GroupCard
-                      key={group.id}
-                      group={group}
-                      isSelected={selectedId === group.id}
-                      selectedBorderClass={palette.selectedCardBorder}
-                      selectedBgClass={palette.selectedCardBg}
-                      conflictSummary={candidateConflictsByGroupId.get(group.id)}
-                      onToggle={() => onToggleGroup(course.code, group.id)}
-                      onHover={onHoverGroup}
-                      onDragStart={() => onDragStartGroup(group)}
-                      onDragEnd={onDragEndGroup}
-                    />
-                  ))}
+                  {course.groups.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-500">
+                      Tất cả nhóm lớp đang bị ẩn bởi bộ lọc A / CC.
+                    </div>
+                  ) : (
+                    course.groups.map((group) => (
+                      <GroupCard
+                        key={group.id}
+                        group={group}
+                        isSelected={selectedId === group.id}
+                        selectedBorderClass={palette.selectedCardBorder}
+                        selectedBgClass={palette.selectedCardBg}
+                        conflictSummary={candidateConflictsByGroupId.get(group.id)}
+                        onToggle={() => onToggleGroup(course.code, group.id)}
+                        onHover={onHoverGroup}
+                        onDragStart={() => onDragStartGroup(group)}
+                        onDragEnd={onDragEndGroup}
+                      />
+                    ))
+                  )}
                 </div>
               ) : null}
             </section>
@@ -152,6 +171,32 @@ export function CourseSidebar({
         })}
       </div>
     </aside>
+  );
+}
+
+function FilterToggleButton({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+        active
+          ? 'border-rose-300 bg-rose-50 text-rose-700 shadow-2xs'
+          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+      }`}
+    >
+      <FilterX className="h-3 w-3" />
+      <span>{label}</span>
+    </button>
   );
 }
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DKMH_TEXT } from '../../data/sampleDkmhData';
 import { parseDkmhText } from '../../parser/dkmhParser';
 import { generateQuickSuggestions } from '../autoScheduler';
 import {
@@ -9,15 +8,55 @@ import {
 } from '../conflictEngine';
 import { calculateScheduleStats } from '../statsCalculator';
 
+const SCHEDULER_FIXTURE_RAW = `TR2013 - Kết cấu ô tô
+L01_L01\t21/25\tV\tL01\t\tL01\t\t50\t
+Thứ 4\t- 2 3 4 5 - - - - - - - - - - -\tC3-109.4\t1\tTN\t--------9-1-3-5-7-------------
+Thứ 6\t- - - - - - - 8 9 - - - - - - -\tBK.B1-308\t2\tLT\t123--6789-12345678------------
+L01_L02\t21/25\tV\tL01\t\tL02\t\t50\t
+Thứ 5\t- 2 3 4 5 - - - - - - - - - - -\tC3-109.3\t1\tTN\t--------9-1-3-5-7-------------
+Thứ 6\t- - - - - - - 8 9 - - - - - - -\tBK.B1-308\t2\tLT\t123--6789-12345678------------
+L02_L03\t21/25\tV\tL02\t\tL03\t\t50\t
+Thứ 5\t- - - - - - - - 9 10 11 12 - - - -\tC3-109.4\t1\tTN\t--------9-1-3-5-7-------------
+Thứ 6\t- - - - - - - - - 10 11 - - - - -\tBK.B1-309\t2\tLT\t123--6789-12345678------------
+L02_L04\t21/25\tV\tL02\t\tL04\t\t50\t
+Thứ 2\t- - - - - - - 8 9 10 11 - - - - -\tC3-109.4\t1\tTN\t--------9-1-3-5-7-------------
+Thứ 6\t- - - - - - - - - 10 11 - - - - -\tBK.B1-309\t2\tLT\t123--6789-12345678------------
+
+MT1009 - Phương pháp tính
+L07\t58/80\tV\tL07\t\t\t\t80\t
+Thứ 2\t- 2 3 - - - - - - - - - - - - -\tBK.B1-211\t2\tLT\t123--6789-12345678------------
+L08\t44/80\tV\tL08\t\t\t\t80\t
+Thứ 5\t- 2 3 - - - - - - - - - - - - -\tBK.B1-211\t2\tLT\t123--6789-12345678------------
+
+TR2041 - Kỹ thuật Cơ lưu chất - Nhiệt
+L01_L01\t43/80\tV\tL01\t\tL01\t\t80\t
+Thứ 3\t- - - - - - - - - 10 11 12 - - - -\tBK.B3-102\t2\t\t123--6789-12345678------------
+Thứ 4\t- - - - - - - - - 10 11 - - - - -\tBK.B1-309\t2\t\t-23--6789-123456--------------
+L02_L02\t42/80\tV\tL02\t\tL02\t\t80\t
+Thứ 3\t- - - - - - - - - 10 11 - - - - -\tBK.B1-308\t2\t\t-23--6789-123456--------------
+Thứ 4\t- - - - - - - - - 10 11 12 - - - -\tBK.B3-107\t2\t\t123--6789-12345678------------
+
+ME1005 - Thực tập cơ khí
+L01\t25/30\tV\tL01\t\tL01\t\t30\t
+Thứ 3\t- 2 3 4 5 6 - - - - - - - - - -\tC1-XCK\t1\tTT\t--------9012-45---------------
+L02\t24/30\tV\tL02\t\tL02\t\t30\t
+Thứ 4\t- 2 3 4 5 6 - - - - - - - - - -\tC1-XCK\t1\tTT\t--------9012-45---------------
+
+TR2007 - Thí nghiệm kỹ thuật ô tô
+L01_L01\t18/20\tV\tL01\t\tL01\t\t40\t
+Thứ 2\t- - - 4 5 - - - - - - - - - - -\tBK.B1-306\t2\tLT\t123--6789-12345678------------
+Thứ 5\t- 2 3 4 5 - - - - - - - - - - -\tC3-109.3\t1\tTN\t-----------2-4-6-8------------
+L02_L02\t19/20\tV\tL02\t\tL02\t\t40\t
+Thứ 3\t- - - 4 5 - - - - - - - - - - -\tBK.B1-306\t2\tLT\t123--6789-12345678------------
+Thứ 6\t- 2 3 4 5 - - - - - - - - - - -\tC3-109.3\t1\tTN\t-----------2-4-6-8------------`;
+
 describe('conflictEngine & statsCalculator', () => {
-  const sampleCourses = parseDkmhText(SAMPLE_DKMH_TEXT).courses;
+  const sampleCourses = parseDkmhText(SCHEDULER_FIXTURE_RAW).courses;
 
   it('distinguishes hard conflicts (overlapping weeks) from soft conflicts (disjoint weeks)', () => {
     const tr2013 = sampleCourses.find((course) => course.code === 'TR2013')!;
     const tr2007 = sampleCourses.find((course) => course.code === 'TR2007')!;
 
-    // TR2013 L01_L02 has T5 periods 2-5 on odd weeks (9,11,13,15,17)
-    // TR2007 L01_L01 has T5 periods 2-5 on even weeks (12,14,16,18)
     const tr2013T5 = tr2013.groups.find((group) => group.groupCode === 'L01_L02')!.sessions[0];
     const tr2007T5 = tr2007.groups.find((group) => group.groupCode === 'L01_L01')!.sessions[1];
 
@@ -26,8 +65,6 @@ describe('conflictEngine & statsCalculator', () => {
     expect(softOverlap?.overlappingPeriods).toEqual([2, 3, 4, 5]);
     expect(softOverlap?.overlappingWeeks).toEqual([]);
 
-    // ME1005 L01 has T3 periods 2-6 on weeks 9-12, 14-15
-    // TR2007 L02_L02 has T3 periods 4-5 on weeks 1-3, 6-9, 11-18 -> overlaps weeks 9,11,12,14,15
     const me1005 = sampleCourses.find((course) => course.code === 'ME1005')!;
     const me1005L01 = me1005.groups.find((group) => group.groupCode === 'L01')!.sessions[0];
     const tr2007L02 = tr2007.groups.find((group) => group.groupCode === 'L02_L02')!.sessions[0];
@@ -53,7 +90,6 @@ describe('conflictEngine & statsCalculator', () => {
     const tr2013 = sampleCourses.find((course) => course.code === 'TR2013')!;
     const tr2013Group = tr2013.groups.find((group) => group.groupCode === 'L02_L03')!;
 
-    // L02_L03 has T6 at CS2 and T5 at CS1; add TR2007 L02_L02 (T6 at CS1) to force CS1+CS2 on T6
     const tr2007 = sampleCourses.find((course) => course.code === 'TR2007')!;
     const tr2007Group = tr2007.groups.find((group) => group.groupCode === 'L02_L02')!;
 
@@ -82,7 +118,7 @@ describe('conflictEngine & statsCalculator', () => {
 
 describe('autoScheduler', () => {
   it('generates conflict-free suggestions across all 3 optimization modes', () => {
-    const sampleCourses = parseDkmhText(SAMPLE_DKMH_TEXT).courses;
+    const sampleCourses = parseDkmhText(SCHEDULER_FIXTURE_RAW).courses;
     const suggestions = generateQuickSuggestions(sampleCourses);
 
     expect(suggestions.preferMorning.feasible).toBe(true);

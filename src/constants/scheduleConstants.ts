@@ -50,14 +50,16 @@ export const SHORT_DAY_LABELS: Readonly<Record<number, string>> = {
   8: 'CN',
 };
 
-/**
- * Matches class groups belonging to CC (Chất lượng cao / English-medium) or A programs.
- * All other prefixes (L, TT, TN, CN, etc.) are preserved.
- */
-export const EXCLUDED_GROUP_PREFIX_REGEX = /^(CC|A)(?:\d|$|_)/i;
+/** Matches class groups belonging to A track (e.g. A01, A01_A01). */
+export const CLASS_A_PREFIX_REGEX = /^A(?:\d|$|_)/i;
 
-export const LOCAL_STORAGE_KEY = 'hcmut_scheduler_state_v1';
+/** Matches class groups belonging to CC track (e.g. CC01, CC01_CC01). */
+export const CLASS_CC_PREFIX_REGEX = /^CC(?:\d|$|_)/i;
+
+export const LOCAL_STORAGE_KEY = 'hcmut_scheduler_state_v2';
 export const AUTO_SCHEDULER_MAX_NODES = 100_000;
+export const MAX_UNDO_STEPS = 40;
+export const MAX_HISTORY_ENTRIES = 30;
 export const PERIOD_ROW_HEIGHT_PX = 54;
 
 export interface ColorPaletteStyle {
@@ -154,4 +156,17 @@ export const COURSE_COLOR_PALETTES: Readonly<Record<CourseColorKey, ColorPalette
     selectedCardBorder: 'border-orange-500 ring-2 ring-orange-200',
     selectedCardBg: 'bg-orange-50/60',
   },
+};
+
+export const COURSE_CANVAS_COLORS: Readonly<
+  Record<CourseColorKey, { bg: string; border: string; title: string }>
+> = {
+  emerald: { bg: '#ecfdf5', border: '#6ee7b7', title: '#065f46' },
+  sky: { bg: '#f0f9ff', border: '#7dd3fc', title: '#075985' },
+  rose: { bg: '#fff1f2', border: '#fda4af', title: '#9f1239' },
+  violet: { bg: '#f5f3ff', border: '#c4b5fd', title: '#5b21b6' },
+  amber: { bg: '#fffbeb', border: '#fcd34d', title: '#78350f' },
+  teal: { bg: '#f0fdfa', border: '#5eead4', title: '#115e59' },
+  indigo: { bg: '#eef2ff', border: '#a5b4fc', title: '#3730a3' },
+  orange: { bg: '#fff7ed', border: '#fdba74', title: '#9a3412' },
 };
