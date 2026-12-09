@@ -4,8 +4,8 @@ import {
   FilePlus2,
   History,
   ImageDown,
-  Link2,
   Redo2,
+  Route,
   Sparkles,
   Sun,
   Trash2,
@@ -62,16 +62,7 @@ export function TopBar({
             <h1 className="text-base font-bold leading-tight text-slate-900">
               Xếp Thời Khóa Biểu HCMUT
             </h1>
-            <p className="flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
-              <span>Kéo thả hoặc click để chọn lớp</span>
-              <span>•</span>
-              <span>Các lớp</span>
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700">
-                <Link2 className="h-2.5 w-2.5" />
-                Cặp 2 buổi
-              </span>
-              <span>tự động đi cùng nhau</span>
-            </p>
+            <p className="text-[11px] text-slate-500">Kéo thả hoặc click để chọn lớp</p>
           </div>
         </div>
 
@@ -109,6 +100,19 @@ export function TopBar({
             icon={<Zap className="h-3.5 w-3.5 text-amber-500" />}
             label="Ít ngày nhất"
             onClick={() => onApplySuggestion('fewestDays')}
+          />
+
+          <SuggestionButton
+            result={suggestions.sameCampusPerDay}
+            activeClass="bg-white text-slate-700 hover:bg-slate-50 border-slate-300"
+            icon={<Route className="h-3.5 w-3.5 text-teal-600" />}
+            label="Cùng CS/ngày"
+            suffixText={
+              suggestions.sameCampusPerDay.feasible
+                ? ` (${suggestions.sameCampusPerDay.campusSwitchCount} đổi CS)`
+                : ''
+            }
+            onClick={() => onApplySuggestion('sameCampusPerDay')}
           />
 
           <div className="hidden h-5 w-px bg-slate-200 sm:block" />
@@ -191,6 +195,7 @@ interface SuggestionButtonProps {
   activeClass: string;
   icon: React.ReactNode;
   label: string;
+  suffixText?: string;
   onClick: () => void;
 }
 
@@ -199,9 +204,11 @@ function SuggestionButton({
   activeClass,
   icon,
   label,
+  suffixText,
   onClick,
 }: SuggestionButtonProps) {
-  const daySuffix = result.feasible ? ` (${result.studyDaysCount} ngày)` : '';
+  const defaultSuffix = result.feasible ? ` (${result.studyDaysCount} ngày)` : '';
+  const displaySuffix = suffixText !== undefined ? suffixText : defaultSuffix;
 
   return (
     <button
@@ -220,7 +227,7 @@ function SuggestionButton({
       {icon}
       <span>
         {label}
-        {daySuffix}
+        {displaySuffix}
       </span>
     </button>
   );

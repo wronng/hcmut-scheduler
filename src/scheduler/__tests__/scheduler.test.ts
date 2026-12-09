@@ -117,15 +117,22 @@ describe('conflictEngine & statsCalculator', () => {
 });
 
 describe('autoScheduler', () => {
-  it('generates conflict-free suggestions across all 3 optimization modes', () => {
+  it('generates conflict-free suggestions across all 4 optimization modes', () => {
     const sampleCourses = parseDkmhText(SCHEDULER_FIXTURE_RAW).courses;
     const suggestions = generateQuickSuggestions(sampleCourses);
 
     expect(suggestions.preferMorning.feasible).toBe(true);
     expect(suggestions.zeroOverlap.feasible).toBe(true);
     expect(suggestions.fewestDays.feasible).toBe(true);
+    expect(suggestions.sameCampusPerDay.feasible).toBe(true);
 
     expect(suggestions.zeroOverlap.softConflictCount).toBe(0);
+    expect(suggestions.sameCampusPerDay.campusSwitchCount).toBeLessThanOrEqual(
+      suggestions.preferMorning.campusSwitchCount,
+    );
+    expect(suggestions.sameCampusPerDay.campusSwitchCount).toBeLessThanOrEqual(
+      suggestions.fewestDays.campusSwitchCount,
+    );
     expect(suggestions.fewestDays.studyDaysCount).toBeLessThanOrEqual(
       suggestions.preferMorning.studyDaysCount,
     );

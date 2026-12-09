@@ -51,6 +51,7 @@ export function generateQuickSuggestions(
       preferMorning: null,
       zeroOverlap: null,
       fewestDays: null,
+      sameCampusPerDay: null,
     },
   };
 
@@ -60,6 +61,7 @@ export function generateQuickSuggestions(
     preferMorning: formatResult('preferMorning', state.bestByMode.preferMorning),
     zeroOverlap: formatResult('zeroOverlap', state.bestByMode.zeroOverlap),
     fewestDays: formatResult('fewestDays', state.bestByMode.fewestDays),
+    sameCampusPerDay: formatResult('sameCampusPerDay', state.bestByMode.sameCampusPerDay),
   };
 }
 
@@ -110,7 +112,12 @@ function recordCandidateSolution(state: SearchState): void {
     selection[group.courseCode] = group.id;
   }
 
-  const modes: SuggestionMode[] = ['preferMorning', 'zeroOverlap', 'fewestDays'];
+  const modes: SuggestionMode[] = [
+    'preferMorning',
+    'zeroOverlap',
+    'fewestDays',
+    'sameCampusPerDay',
+  ];
   for (const mode of modes) {
     const currentBest = state.bestByMode[mode];
     if (!currentBest || isBetterForMode(mode, metrics, currentBest.metrics)) {
@@ -190,6 +197,13 @@ function scoreTupleForMode(mode: SuggestionMode, metrics: ScheduleMetrics): numb
         metrics.softConflictCount,
         metrics.afternoonSessionCount,
       ];
+    case 'sameCampusPerDay':
+      return [
+        metrics.campusSwitchCount,
+        metrics.softConflictCount,
+        metrics.studyDaysCount,
+        metrics.afternoonSessionCount,
+      ];
   }
 }
 
@@ -225,5 +239,6 @@ function buildEmptySuggestions(): Record<SuggestionMode, SuggestionResult> {
     preferMorning: formatResult('preferMorning', null),
     zeroOverlap: formatResult('zeroOverlap', null),
     fewestDays: formatResult('fewestDays', null),
+    sameCampusPerDay: formatResult('sameCampusPerDay', null),
   };
 }

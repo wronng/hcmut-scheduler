@@ -75,8 +75,7 @@ export function ImportModal({
                 Đăng ký môn học — Nhập dữ liệu MyBK
               </h2>
               <p className="text-xs text-slate-500">
-                Mở trang ĐKMH trên MyBK, bấm <kbd className="rounded bg-slate-100 px-1 font-semibold">Ctrl+A</kbd> rồi{' '}
-                <kbd className="rounded bg-slate-100 px-1 font-semibold">Ctrl+C</kbd> và dán trực tiếp vào đây (giữ lại tất cả lớp A, CC, L...).
+                Dán dữ liệu từ trang ĐKMH MyBK (giữ lại tất cả lớp A, CC, L...).
               </p>
             </div>
           </div>
@@ -116,10 +115,13 @@ export function ImportModal({
               </label>
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-800">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-800">
               <ClipboardPaste className="h-4 w-4 shrink-0 text-indigo-600" />
               <span>
-                Hỗ trợ dán nguyên trang web ĐKMH (kể cả phần <em>Chọn môn học đăng ký</em> lẫn <em>Danh sách đã đăng ký</em>, nhiều trang nối tiếp nhau).
+                <strong>Cách nhập:</strong> Mở trang ĐKMH trên MyBK → nhấn{' '}
+                <kbd className="rounded bg-white px-1.5 py-0.5 font-semibold text-indigo-900 shadow-2xs">Ctrl+A</kbd> →{' '}
+                <kbd className="rounded bg-white px-1.5 py-0.5 font-semibold text-indigo-900 shadow-2xs">Ctrl+C</kbd> → nhấn vào ô bên dưới rồi{' '}
+                <kbd className="rounded bg-white px-1.5 py-0.5 font-semibold text-indigo-900 shadow-2xs">Ctrl+V</kbd> (dán).
               </span>
             </div>
           )}
