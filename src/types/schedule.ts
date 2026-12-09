@@ -95,7 +95,6 @@ export interface ScheduleStats {
 
 /** Built-in auto-scheduling optimization goals. */
 export type SuggestionMode =
-  | 'preferMorning'
   | 'zeroOverlap'
   | 'fewestDays'
   | 'sameCampusPerDay';

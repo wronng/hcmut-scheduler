@@ -414,11 +414,6 @@ export function useScheduleState() {
     [courses],
   );
 
-  const formatSelectedCodes = useCallback(
-    () => formatSelectionCodesList(visibleCourses, selectedGroupByCourse).join('\n'),
-    [visibleCourses, selectedGroupByCourse],
-  );
-
   return {
     courses: visibleCourses,
     rawCourseCount: courses.length,
@@ -459,6 +454,5 @@ export function useScheduleState() {
     deleteHistoryEntry,
     clearHistory,
     importDkmhText,
-    formatSelectedCodes,
   };
 }

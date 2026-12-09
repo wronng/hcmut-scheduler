@@ -1,13 +1,10 @@
 import {
-  Check,
-  ClipboardCopy,
   FilePlus2,
   History,
   ImageDown,
   Redo2,
   Route,
   Sparkles,
-  Sun,
   Trash2,
   Undo2,
   Zap,
@@ -20,7 +17,6 @@ interface TopBarProps {
   canUndo: boolean;
   canRedo: boolean;
   historyCount: number;
-  copied: boolean;
   onOpenImport: () => void;
   onOpenHistory: () => void;
   onApplySuggestion: (mode: SuggestionMode) => void;
@@ -28,12 +24,11 @@ interface TopBarProps {
   onRedo: () => void;
   onClearAll: () => void;
   onExportImage: () => void;
-  onCopyCodes: () => void;
 }
 
 /**
  * Application header containing branding, registration import dialog trigger,
- * quick suggestion modes, undo/redo, history, PNG export, clear-all, and copy actions.
+ * quick suggestion modes, undo/redo, history, PNG export, and clear-all actions.
  */
 export function TopBar({
   suggestions,
@@ -41,7 +36,6 @@ export function TopBar({
   canUndo,
   canRedo,
   historyCount,
-  copied,
   onOpenImport,
   onOpenHistory,
   onApplySuggestion,
@@ -49,18 +43,19 @@ export function TopBar({
   onRedo,
   onClearAll,
   onExportImage,
-  onCopyCodes,
 }: TopBarProps) {
   return (
     <header className="border-b border-slate-200 bg-white px-4 py-2.5 shadow-xs">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm font-extrabold tracking-tight text-white shadow-xs">
-            BK
-          </div>
+          <img
+            src="./favicon.svg"
+            alt="Logo Thời khóa biểu đầu buồi rẻ rách"
+            className="h-9 w-9 shrink-0 rounded-xl shadow-xs"
+          />
           <div>
             <h1 className="text-base font-bold leading-tight text-slate-900">
-              Xếp Thời Khóa Biểu HCMUT
+              Thời khóa biểu đầu buồi rẻ rách
             </h1>
             <p className="text-[11px] text-slate-500">Kéo thả hoặc click để chọn lớp</p>
           </div>
@@ -79,17 +74,9 @@ export function TopBar({
           <div className="hidden h-5 w-px bg-slate-200 sm:block" />
 
           <SuggestionButton
-            result={suggestions.preferMorning}
-            activeClass="bg-indigo-600 text-white hover:bg-indigo-700 border-indigo-600 shadow-xs"
-            icon={<Sun className="h-3.5 w-3.5 text-amber-300" />}
-            label="Ưu tiên sáng"
-            onClick={() => onApplySuggestion('preferMorning')}
-          />
-
-          <SuggestionButton
             result={suggestions.zeroOverlap}
-            activeClass="bg-white text-slate-700 hover:bg-slate-50 border-slate-300"
-            icon={<Sparkles className="h-3.5 w-3.5 text-emerald-600" />}
+            activeClass="bg-indigo-600 text-white hover:bg-indigo-700 border-indigo-600 shadow-xs"
+            icon={<Sparkles className="h-3.5 w-3.5 text-emerald-300" />}
             label="0 trùng tiết"
             onClick={() => onApplySuggestion('zeroOverlap')}
           />
@@ -173,16 +160,6 @@ export function TopBar({
           >
             <Trash2 className="h-3.5 w-3.5" />
             Xóa tất cả
-          </button>
-
-          <button
-            type="button"
-            onClick={onCopyCodes}
-            disabled={!hasSelectedGroups}
-            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {copied ? <Check className="h-3.5 w-3.5" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
-            {copied ? 'Đã copy!' : 'Copy mã lớp'}
           </button>
         </div>
       </div>

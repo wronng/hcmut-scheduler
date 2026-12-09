@@ -119,16 +119,16 @@ function drawHeader(
 
   drawRoundedRect(ctx, x, y + 4, 40, 40, 10, '#4f46e5');
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 15px Inter, system-ui, sans-serif';
+  ctx.font = '800 13px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('BK', x + 20, y + 24);
+  ctx.fillText('TKB', x + 20, y + 24);
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#0f172a';
   ctx.font = '700 20px Inter, system-ui, sans-serif';
-  ctx.fillText('Thời Khóa Biểu HCMUT', x + 52, y + 24);
+  ctx.fillText('Thời khóa biểu đầu buồi rẻ rách', x + 52, y + 24);
 
   const weekLabel = weekFilter === null ? 'Tất cả các tuần' : `Tuần ${weekFilter}`;
   const conflictLabel =

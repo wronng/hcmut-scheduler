@@ -53,12 +53,10 @@ export function App() {
     deleteHistoryEntry,
     clearHistory,
     importDkmhText,
-    formatSelectedCodes,
   } = useScheduleState();
 
   const [isImportOpen, setIsImportOpen] = useState(() => rawCourseCount === 0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -94,22 +92,6 @@ export function App() {
     }, 2600);
   };
 
-  const handleCopyCodes = async () => {
-    const text = formatSelectedCodes();
-    if (!text) {
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      showToast('Đã copy danh sách mã lớp vào clipboard!');
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      showToast('Không thể truy cập clipboard — hãy kiểm tra quyền trình duyệt.');
-    }
-  };
-
   const handleExportImage = () => {
     try {
       const filename = exportTimetableToPng({
@@ -133,7 +115,6 @@ export function App() {
         canUndo={canUndo}
         canRedo={canRedo}
         historyCount={historyEntries.length}
-        copied={copied}
         onOpenImport={() => setIsImportOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onApplySuggestion={applySuggestion}
@@ -141,7 +122,6 @@ export function App() {
         onRedo={redo}
         onClearAll={clearSelection}
         onExportImage={handleExportImage}
-        onCopyCodes={handleCopyCodes}
       />
 
       <StatsBar
